@@ -46,6 +46,8 @@ export class Deck {
   private rate = 0;
   /** Is the needle in the groove (whether or not a source plays)? */
   private inGroove = false;
+  /** Counts `load` calls, so only the latest one lands. */
+  private loads = 0;
 
   constructor(readonly context: AudioContext) {
     this.volume = context.createGain();
@@ -58,11 +60,17 @@ export class Deck {
     this.motion.connect(this.needle);
   }
 
-  /** Decodes a track (a `require()`d file); resolves with its length. */
+  /**
+   * Decodes a track (a `require()`d file) and resolves with its
+   * length — or with null if another track was asked for meanwhile
+   * (a quick second tap on the shelf): the last one asked wins.
+   */
   async load(file: number) {
     this.lift();
     this.buffer = null;
+    const ticket = ++this.loads;
     const buffer = await this.context.decodeAudioData(file);
+    if (ticket !== this.loads) return null;
     this.buffer = buffer;
     return buffer.duration;
   }

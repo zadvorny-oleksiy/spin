@@ -34,6 +34,15 @@ describe('the deck', () => {
     expect(deck.loaded).toBe(true);
   });
 
+  it('keeps only the last of two quick loads', async () => {
+    const { context, deck } = setUp();
+    const first = deck.load(1);
+    const second = deck.load(2);
+    expect(await first).toBeNull();
+    expect(await second).toBe(188);
+    expect(context.decoded).toEqual([1, 2]);
+  });
+
   it('starts a source at the needle and opens the needle', async () => {
     const { context, deck } = setUp();
     await deck.load(1);

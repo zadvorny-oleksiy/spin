@@ -1,21 +1,18 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
 import { Colors, Fonts } from '@/constants/theme';
 import { rateLabel } from '@/player/time';
 
-import { LiveText } from './live-text';
+import { useLiveString } from './use-live-string';
 
-/** SHOW_RATE: the playbackRate the sound is playing at, every frame. */
+/** SHOW_RATE: the playbackRate the sound is playing at. */
 export function RateOverlay({ rate }: { rate: SharedValue<number> }) {
-  const text = useDerivedValue(() => `playbackRate ${rateLabel(rate.value)}`);
+  const label = useDerivedValue(() => `playbackRate ${rateLabel(rate.value)}`);
+  const text = useLiveString(label, 'playbackRate ×0.00');
   return (
     <View style={styles.badge} pointerEvents="none">
-      <LiveText
-        text={text}
-        initial="playbackRate ×0.00"
-        style={styles.text}
-      />
+      <Text style={styles.text}>{text}</Text>
     </View>
   );
 }

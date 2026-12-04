@@ -1,7 +1,7 @@
 import {
+  ClipOp,
   BlurStyle,
   type SkCanvas,
-  type SkFont,
   FillType,
   PaintStyle,
   Skia,
@@ -60,7 +60,7 @@ export function drawPlinth(canvas: SkCanvas, { size }: Layout) {
 
   // The grain: long, slightly wavy lines, lighter and darker.
   canvas.save();
-  canvas.clipRRect(rect, 0, true);
+  canvas.clipRRect(rect, ClipOp.Intersect, true);
   const random = seeded(11);
   const line = stroke('#000000', 1);
   for (let i = 0; i < 46; i++) {
@@ -108,6 +108,13 @@ export function drawPlatter(canvas: SkCanvas, layout: Layout) {
     stroke('rgba(255,255,255,0.18)', 1),
   );
 
+  // The rubber mat the record lies on, with faint ridges.
+  canvas.drawCircle(cx, cy, unit * 1.0, fill('#16181D'));
+  const ridge = stroke('rgba(255,255,255,0.035)', Math.max(1, unit * 0.01));
+  for (let r = 0.2; r < 0.98; r += 0.07) {
+    canvas.drawCircle(cx, cy, r * unit, ridge);
+  }
+
   const dot = fill(Colors.strobe);
   const rows = [
     { count: strobeDots(RPM_33), r: 1.025 },
@@ -139,23 +146,6 @@ export function drawVinyl(canvas: SkCanvas, layout: Layout, seed: number) {
   const edge = stroke('#2A2A33', Math.max(0.6, unit * 0.006));
   canvas.drawCircle(cx, cy, GROOVE_OUT * unit, edge);
   canvas.drawCircle(cx, cy, GROOVE_IN * unit, edge);
-}
-
-/** A plain paper label with a title along its top, and the spindle. */
-export function drawLabel(
-  canvas: SkCanvas,
-  layout: Layout,
-  font: SkFont,
-  title: string,
-  color: string,
-) {
-  const { cx, cy, unit } = layout;
-  canvas.drawCircle(cx, cy, LABEL * unit, fill(color));
-  canvas.drawCircle(cx, cy, LABEL * unit * 0.92, stroke('rgba(0,0,0,0.25)', 1));
-  const text = fill(Colors.night);
-  const width = font.measureText(title).width;
-  canvas.drawText(title, cx - width / 2, cy - LABEL * unit * 0.4, text, font);
-  drawSpindle(canvas, layout);
 }
 
 export function drawSpindle(canvas: SkCanvas, { cx, cy, unit }: Layout) {

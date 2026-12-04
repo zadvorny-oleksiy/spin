@@ -1,28 +1,40 @@
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector,
   GestureStateManager,
   useManualGesture,
 } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getDeck } from '@/audio/use-deck';
 import { StartStop } from '@/components/controls/start-stop';
 import { ArmHandle } from '@/components/deck/arm-handle';
 import { Turntable } from '@/components/deck/turntable';
-import { LiveText } from '@/components/live-text';
 import { RateOverlay } from '@/components/rate-overlay';
-import { SHOW_RATE } from '@/config';
+import { Shelf } from '@/components/shelf/shelf';
+import { useLiveString } from '@/components/use-live-string';
+import { DEMO_RECORD, type RecordId, SHOW_RATE } from '@/config';
 import { Colors, Fonts } from '@/constants/theme';
 import { deckLayout } from '@/player/geometry';
-import { usePlayer } from '@/player/use-player';
-import { RECORDS } from '@/records/records';
+import { SLIDE, usePlayer } from '@/player/use-player';
+import { recordById, RECORDS } from '@/records/records';
+
+const GAP = 12;
 
 export default function Player() {
   const { width } = useWindowDimensions();
-  const size = width - 24;
+  const insets = useSafeAreaInsets();
+  const size = width - GAP * 2;
+  const sleeve = (size - GAP * 2) / 3;
   const layout = useMemo(() => deckLayout(size), [size]);
   const [on, setOn] = useState(false);
+  /** The sleeve tapped last… */
+  const [chosen, setChosen] = useState<RecordId>(
+    DEMO_RECORD ?? RECORDS[0].id,
+  );
+  /** …and the record on the platter (it follows after a slide). */
+  const [onPlatter, setOnPlatter] = useState(chosen);
 
   const player = usePlayer(layout, {
     rate: (rate, position) => getDeck().follow(rate, position),
@@ -34,13 +46,30 @@ export default function Player() {
     },
   });
 
-  // For now one record, the arm at rest beside it.
-  useEffect(() => {
+  const time = useLiveString(player.time, '0:00 / 0:00');
+
+  const play = (id: RecordId) => {
     getDeck()
-      .load(RECORDS[0].file)
-      .then((seconds) => player.load(seconds));
+      .load(recordById(id).file)
+      .then((seconds) => seconds !== null && player.load(seconds));
+  };
+
+  useEffect(() => {
+    play(onPlatter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** A sleeve tapped: the record on the platter goes, the new one comes. */
+  const choose = (id: RecordId) => {
+    if (id === chosen) return;
+    setChosen(id);
+    player.eject();
+    play(id);
+    setTimeout(() => {
+      setOnPlatter(id);
+      player.insert();
+    }, SLIDE);
+  };
 
   const toggle = () => {
     setOn(!on);
@@ -73,7 +102,13 @@ export default function Player() {
   });
 
   return (
-    <View style={styles.screen}>
+    <View
+      style={[
+        styles.screen,
+        { paddingTop: insets.top + GAP, paddingBottom: insets.bottom },
+      ]}
+    >
+      <Shelf current={chosen} size={sleeve} onChoose={choose} />
       <GestureDetector gesture={touch}>
         <View testID="record">
           <Turntable
@@ -82,17 +117,16 @@ export default function Player() {
             recordAngle={player.recordAngle}
             armAngle={player.armAngle}
             lift={player.lift}
+            record={recordById(onPlatter)}
+            away={player.away}
+            shelf={{ x: 0, y: -size * 0.5 }}
           />
           <ArmHandle layout={layout} armAngle={player.armAngle} />
         </View>
       </GestureDetector>
       <View style={styles.controls}>
         <StartStop on={on} onPress={toggle} />
-        <LiveText
-          text={player.time}
-          initial="0:00 / 0:00"
-          style={styles.time}
-        />
+        <Text style={styles.time}>{time}</Text>
       </View>
       {SHOW_RATE && <RateOverlay rate={player.rate} />}
     </View>
@@ -103,8 +137,7 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 28,
+    gap: 20,
     backgroundColor: Colors.night,
   },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 24 },

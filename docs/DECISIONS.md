@@ -53,3 +53,12 @@ Held, the record turns by exactly the finger's angle — the position must not d
 
 ## The platter keeps turning under a held record
 A real record sits on a felt slipmat: holding it doesn't stop the motor. So the platter and the record are two speeds and two angles; let go and the record catches up with the platter at a steady 4 × speed per second.
+
+## Covers drawn from numbers
+The plan says no images: each cover is a gradient, a motif and a title, all from a few colours and a seed. The motifs are plain lists of shapes in a unit square (`records/motifs.ts`) so they can be tested and drawn at any size — the shelf's sleeves and, in the cover's colours, the record's label.
+
+## A record on the platter is missing from its sleeve
+The shelf shows where each record is: a sliver of vinyl above every sleeve except the one whose record is on the platter. Choosing another record is a little journey — the arm goes home, the old record slides off towards the shelf, the new one rises out of its sleeve and slides on — so the sleeve chosen and the record on the platter are two separate states, 0.38 s apart.
+
+## Text from the UI thread as React state
+The clock and the rate are computed on the UI thread. Writing them straight into a `TextInput` through animated props was cheap, but any re-render of the screen reset the input to its first text. They now cross to React with `useAnimatedReaction` only when the string changes — the clock once a second.

@@ -51,6 +51,8 @@ const TOUCHING = 0.02;
 /** The cue lever: a soft spring down, a quick lift up. */
 const LOWER = { duration: 750, dampingRatio: 0.9 };
 const RAISE = { duration: 160 };
+/** A record slides off the platter in this long (ms). */
+export const SLIDE = 380;
 
 /** What a finger is holding. */
 type Grip = 'none' | 'arm' | 'record';
@@ -85,6 +87,8 @@ export function usePlayer(layout: Layout, sound: Sound) {
   const gripOffset = useSharedValue(0);
   /** The rate the sound was last told. */
   const rate = useSharedValue(0);
+  /** 0: the record is on the platter … 1: it's off to the shelf. */
+  const away = useSharedValue(0);
 
   useFrameCallback((frame) => {
     // A long hitch (the app in the background) counts as one frame.
@@ -223,7 +227,33 @@ export function usePlayer(layout: Layout, sound: Sound) {
     });
   };
 
-  /** A new track of `seconds` is on the platter, the arm at rest. */
+  /**
+   * Changing records: the arm lifts and goes home, the record slides
+   * off towards the shelf (the deck goes quiet on the JS side).
+   */
+  const eject = () => {
+    landing.set(-1);
+    needle.set(false);
+    length.set(0);
+    position.set(0);
+    if (armAngle.value !== REST) {
+      lift.set(
+        withSequence(
+          withTiming(1, RAISE),
+          withDelay(500, withTiming(0, { duration: 250 })),
+        ),
+      );
+      armAngle.set(withDelay(120, withTiming(REST, { duration: 500 })));
+    }
+    away.set(withTiming(1, { duration: SLIDE }));
+  };
+
+  /** The new record slides onto the platter. */
+  const insert = () => {
+    away.set(withSpring(0, { duration: 700, dampingRatio: 0.8 }));
+  };
+
+  /** The record on the platter is a track of `seconds`. */
   const load = (seconds: number) => {
     length.set(seconds);
     position.set(0);
@@ -235,7 +265,10 @@ export function usePlayer(layout: Layout, sound: Sound) {
     armAngle,
     lift,
     rate,
+    away,
     time,
+    eject,
+    insert,
     setMotor,
     load,
     touchDown,

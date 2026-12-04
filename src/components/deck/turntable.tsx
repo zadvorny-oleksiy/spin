@@ -2,22 +2,25 @@ import {
   Canvas,
   createPicture,
   Group,
+  Paint,
   Picture,
   useFont,
 } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
-import { Colors } from '@/constants/theme';
-import { deckLayout } from '@/player/geometry';
+import { deckLayout, LABEL } from '@/player/geometry';
+import type { Record } from '@/records/records';
+
+import { drawRecordLabel } from '../shelf/cover';
 
 import {
   drawArm,
   drawArmBase,
   drawGlare,
-  drawLabel,
   drawPlatter,
   drawPlinth,
+  drawSpindle,
   drawVinyl,
   pivotOf,
 } from './draw';
@@ -33,11 +36,15 @@ type Props = {
   armAngle: SharedValue<number>;
   /** How high the arm is: 0 down, 1 raised. */
   lift: SharedValue<number>;
+  /** The record on the platter. */
+  record: Record;
+  /** 0: on the platter … 1: away towards the shelf. */
+  away: SharedValue<number>;
+  /** Where "away" is, in points from the spindle. */
+  shelf: { x: number; y: number };
 };
 
-const LABEL_FONT = require(
-  '@expo-google-fonts/fraunces/600SemiBold/Fraunces_600SemiBold.ttf',
-);
+const LABEL_FONT = require('@expo-google-fonts/fraunces/600SemiBold/Fraunces_600SemiBold.ttf');
 
 /** The record player, drawn in Skia: four pictures, two of them turn. */
 export function Turntable({
@@ -46,9 +53,13 @@ export function Turntable({
   recordAngle,
   armAngle,
   lift,
+  record,
+  away,
+  shelf,
 }: Props) {
   const layout = useMemo(() => deckLayout(size), [size]);
-  const font = useFont(LABEL_FONT, layout.unit * 0.075);
+  const font = useFont(LABEL_FONT, layout.unit * 0.062);
+  const small = useFont(LABEL_FONT, layout.unit * 0.034);
 
   const plinth = useMemo(
     () => createPicture((canvas) => drawPlinth(canvas, layout)),
@@ -58,14 +69,17 @@ export function Turntable({
     () => createPicture((canvas) => drawPlatter(canvas, layout)),
     [layout],
   );
-  const record = useMemo(
+  const vinyl = useMemo(
     () =>
       font &&
+      small &&
       createPicture((canvas) => {
-        drawVinyl(canvas, layout, 7);
-        drawLabel(canvas, layout, font, 'SPIN · 33 RPM', Colors.accent);
+        drawVinyl(canvas, layout, record.seed);
+        const { cx, cy, unit } = layout;
+        drawRecordLabel(canvas, record, cx, cy, LABEL * unit, font, small);
+        drawSpindle(canvas, layout);
       }),
-    [layout, font],
+    [layout, font, small, record],
   );
   const glare = useMemo(
     () => createPicture((canvas) => drawGlare(canvas, layout)),
@@ -101,10 +115,14 @@ export function Turntable({
   });
 
   const origin = { x: layout.cx, y: layout.cy };
-  const platterTurn = useDerivedValue(() => [
-    { rotate: platterAngle.value },
+  const platterTurn = useDerivedValue(() => [{ rotate: platterAngle.value }]);
+  // The record slides off towards the shelf and back, turning as it goes.
+  const presence = useDerivedValue(() => 1 - away.value);
+  const recordTurn = useDerivedValue(() => [
+    { translateX: shelf.x * away.value },
+    { translateY: shelf.y * away.value },
+    { rotate: recordAngle.value },
   ]);
-  const recordTurn = useDerivedValue(() => [{ rotate: recordAngle.value }]);
 
   return (
     <Canvas style={{ width: size, height: size }}>
@@ -112,9 +130,13 @@ export function Turntable({
       <Group transform={platterTurn} origin={origin}>
         <Picture picture={platter} />
       </Group>
-      {record && (
-        <Group transform={recordTurn} origin={origin}>
-          <Picture picture={record} />
+      {vinyl && (
+        <Group
+          transform={recordTurn}
+          origin={origin}
+          layer={<Paint opacity={presence} />}
+        >
+          <Picture picture={vinyl} />
         </Group>
       )}
       <Picture picture={glare} />
