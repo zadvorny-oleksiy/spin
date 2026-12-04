@@ -14,3 +14,15 @@ The three records are the channel's own music (Stable Audio Open), ~2.6 MB each 
 
 ## Demo settings in `config.ts`
 The plan names `src/config.ts` with `DEMO_RECORD` and `SHOW_RATE`, so the file keeps those names. Each value comes from an `EXPO_PUBLIC_*` variable and does nothing without `EXPO_PUBLIC_DEMO=1`, so a normal launch is always just the player.
+
+## Record units
+Everything about the turntable — the platter, the bands of the groove, the tonearm's pivot and length — is measured with the record's radius as 1 and the spindle at the origin. The maths (strobe, tonearm, scratch) then never meets a screen size; `deckLayout` scales it into points once.
+
+## Strobe dots for a 60 Hz screen
+A real strobe ring is lit by a lamp flickering with the mains; on a phone the screen itself flashes a new picture 60 times a second, so the dots are counted for 60 Hz: `60 · 60 / rpm`. Two rows, as on a real platter: 108 for 33⅓ and 80 for 45. On a 120 Hz iPad the 33⅓ row moves half a spacing a frame and looks still but doubled.
+
+## Pictures recorded once, turned as a whole
+The grooves are circles, so turning them changes nothing on screen; only the label shows the turn. Each layer is drawn once into an `SkPicture` and the canvas only rotates a group per frame — nothing is redrawn while the record spins. The glare is a separate picture on top that never turns: the light belongs to the room.
+
+## No ⅓ in Fraunces
+Fraunces has no glyph for ⅓, so the label says "33 RPM".
