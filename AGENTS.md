@@ -39,3 +39,15 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Project rules (video pipeline)
+
+- Every interactive element (`Pressable`, `TextInput`, list, gesture area) gets a `testID`.
+- Demo settings live in `src/config.ts` and apply only when `EXPO_PUBLIC_DEMO=1`.
+- Styling: `StyleSheet` only. Animation: Reanimated. The player, the records and the covers are drawn with Skia.
+- The sound is our own: a decoded track played by an `AudioBufferSourceNode` of `react-native-audio-api` whose `playbackRate` follows the record. No player or DSP libraries. Its logic (the motor and the record's speed, the tonearm's geometry, the finger's angular velocity, the strobe, settings) is pure TypeScript with jest tests (`npm test`).
+- `react-native-audio-api` is a native module: the app runs in a **development build** (`expo-dev-client`, `npx expo prebuild` + `xcodebuild`), never in Expo Go.
+- The agreed scope is in `docs/SPEC.md`; build in its chapter order.
+- When a feature is added, update `docs/FEATURES.md` and append a step to `docs/HISTORY.md`; record non-obvious choices in `docs/DECISIONS.md`.
+- Visual settings for video (accent, theme) are in `video.json`.
+- Code lines fit in 80 columns (they are typed on screen in the video).
