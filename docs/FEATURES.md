@@ -18,3 +18,5 @@ What the app does today. The plan is in `SPEC.md`; the order things were built i
 - **Groove noise** — a faint hiss of the needle in the groove (no crackle), off until asked for; it follows the record — lower when slow, gone when it stops or the needle lifts.
 - **Remembered** — the last record and the volume, in AsyncStorage; a demo (`DEMO_RECORD`) starts on its record at the default volume and saves nothing.
 - **iPad in landscape** — the player as tall as the screen, the shelf and the controls in a column beside it; a record slides off towards the shelf on the right. The same components, one layout function.
+- **The icon** — an Icon Composer file: a black record with faint grooves and an amber label, a silver tonearm with a brass headshell, on a gradient from walnut to navy.
+- **A release build for iPhone** — Release configuration, the Personal Team, no demo code switched on.

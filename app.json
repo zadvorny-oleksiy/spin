@@ -8,7 +8,7 @@
     "scheme": "spin",
     "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/app.icon",
       "bundleIdentifier": "com.youtube.spin",
       "supportsTablet": true,
       "requireFullScreen": true,

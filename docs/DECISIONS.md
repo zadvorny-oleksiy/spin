@@ -71,3 +71,6 @@ A real knob is turned with two fingers; on a touch screen a vertical drag is eas
 
 ## One layout function
 `screenLayout(width, height, insets)` decides everything that depends on the screen — portrait or landscape, the plinth's side, the sleeves', the column's, where a record slides to — so the screen component only arranges three blocks (shelf, player, panel) in a column or in a row, and the layouts are tested for real device sizes.
+
+## The release is built the same way as the dev client
+`npx expo run:ios --device` never passes `-allowProvisioningUpdates`, so a free Personal Team gets no profile. The release is `expo prebuild` + the team written into the generated project (it is ignored by git, `app.json` stays clean) + `xcodebuild -configuration Release -allowProvisioningUpdates`, then `devicectl` installs it.

@@ -1,0 +1,17 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="label" x1="370" y1="440" x2="570" y2="640" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#F2B45A"/>
+<stop offset="1" stop-color="#C8643B"/>
+</linearGradient>
+</defs>
+<circle cx="470" cy="540" r="370" fill="#0C0C10"/>
+<circle cx="470" cy="540" r="330" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="5" fill="none"/>
+<circle cx="470" cy="540" r="300" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="5" fill="none"/>
+<circle cx="470" cy="540" r="270" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="5" fill="none"/>
+<circle cx="470" cy="540" r="240" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="5" fill="none"/>
+<circle cx="470" cy="540" r="210" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="5" fill="none"/>
+<circle cx="470" cy="540" r="180" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="5" fill="none"/>
+<circle cx="470" cy="540" r="118" fill="url(#label)"/>
+<circle cx="470" cy="540" r="16" fill="#0C0C10"/>
+</svg>
