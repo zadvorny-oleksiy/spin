@@ -26,3 +26,12 @@ The grooves are circles, so turning them changes nothing on screen; only the lab
 
 ## No ⅓ in Fraunces
 Fraunces has no glyph for ⅓, so the label says "33 RPM".
+
+## The physics runs on the UI thread, the sound follows
+The record's speed is integrated once a frame in a Reanimated frame callback: the same number turns the record on screen, moves the position and is the sound's `playbackRate`. The audio graph lives on the JS thread, so the speed goes there with `scheduleOnRN` — only when it changes, so a record at a steady speed sends nothing. The sound is a few milliseconds behind the picture, which nobody can hear; the picture never waits for the JS thread.
+
+## The motor ramps linearly
+A direct-drive motor pushes with a steady torque, so the platter's speed changes at a steady rate — and the pitch slides in a straight line. `SPIN_UP` is the same 0.8 s at either speed, so the acceleration scales with the target.
+
+## The level follows the speed
+At a standstill a buffer source with a tiny rate keeps outputting its last sample — a DC offset that clicks when it finally stops. A real cartridge's voltage is proportional to the needle's velocity, so the level is `|rate| / 0.3` below 0.3× and full above: the record fades to silence as it stops, and slow scratches are quieter, as on a real deck.
