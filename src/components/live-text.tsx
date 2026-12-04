@@ -7,15 +7,21 @@ import Animated, {
 Animated.addWhitelistedNativeProps({ text: true });
 const AnimatedInput = Animated.createAnimatedComponent(TextInput);
 
-type Props = { text: SharedValue<string>; style: TextStyle };
+type Props = {
+  text: SharedValue<string>;
+  /** Shown until the first frame writes over it. */
+  initial: string;
+  style: TextStyle;
+};
 
 /** Text that changes on the UI thread, every frame if need be. */
-export function LiveText({ text, style }: Props) {
+export function LiveText({ text, initial, style }: Props) {
   const props = useAnimatedProps(() => ({ text: text.value }) as object);
   return (
     <AnimatedInput
       editable={false}
       pointerEvents="none"
+      defaultValue={initial}
       animatedProps={props}
       style={[styles.reset, style]}
     />

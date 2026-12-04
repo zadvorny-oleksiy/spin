@@ -35,3 +35,12 @@ A direct-drive motor pushes with a steady torque, so the platter's speed changes
 
 ## The level follows the speed
 At a standstill a buffer source with a tiny rate keeps outputting its last sample — a DC offset that clicks when it finally stops. A real cartridge's voltage is proportional to the needle's velocity, so the level is `|rate| / 0.3` below 0.3× and full above: the record fades to silence as it stops, and slow scratches are quieter, as on a real deck.
+
+## The tonearm in a straight line of time
+A record's groove has a constant pitch, so its radius falls evenly with time: position ↔ radius is a straight line from the lead-in (0.96) to the run-out (0.41). The arm's angle for a radius comes from the law of cosines, so the arm can be dragged anywhere and the music found from where the needle is — no lookup tables.
+
+## The needle drops when the arm touches, not when the finger lifts
+Letting go starts a spring on the arm's height; the frame callback watches the height and drops the needle when it is within 2 % of the record. The sound starts with the picture of the needle touching, and a quick release (before the arm was fully raised) lands sooner, as it would.
+
+## The last finger up
+Gesture Handler 3's manual gesture reports `numberOfTouches` after the change on iOS (0 when the last finger lifts); the test is `numberOfTouches <= changedTouches.length`, which is right whether the lifted finger is counted or not.

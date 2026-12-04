@@ -2,44 +2,79 @@ import {
   useDerivedValue,
   useFrameCallback,
   useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { type Motor, RADIANS_PER_SECOND, stepMotor } from '@/motion/motor';
-
+import {
+  angleFor,
+  angleTowards,
+  armAngleFor,
+  clampArm,
+  landingFor,
+  onHead,
+  positionFor,
+  radiusAt,
+  REST,
+} from '@/tonearm/geometry';
+import { GROOVE_IN, GROOVE_OUT, type Layout, toUnits } from './geometry';
 import { clock } from './time';
 
 /** What the sound needs to hear about, sent to the JS thread. */
 export type Sound = {
   /** The record's speed: the playbackRate. */
   rate: (rate: number) => void;
+  /** The needle landed in the groove at `position` seconds. */
+  drop: (position: number) => void;
+  /** The needle left the groove. */
+  lift: () => void;
   /** The needle ran off the end of the music. */
   end: () => void;
 };
 
 /** A new rate is sent only when it changed by more than this. */
 const QUIET = 0.0005;
+/** The needle is in the groove once the arm is this low. */
+const TOUCHING = 0.02;
+/** The cue lever: a soft spring down, a quick lift up. */
+const LOWER = { duration: 750, dampingRatio: 0.9 };
+const RAISE = { duration: 160 };
+
+/** What a finger is holding. */
+type Grip = 'none' | 'arm';
 
 /**
  * The turntable's physics, on the UI thread, once a frame: the motor
  * speeds up or down, the platter and the record turn, and while the
- * needle is in the groove the music moves on by the record's speed.
- * That one number is also the sound's playbackRate.
+ * needle is in the groove the music moves on by the record's speed —
+ * and the arm follows it inwards. That one speed is also the sound's
+ * playbackRate.
  */
-export function usePlayer(sound: Sound) {
+export function usePlayer(layout: Layout, sound: Sound) {
   const motor = useSharedValue<Motor>({ on: false, nominal: 1, speed: 0 });
   /** The record's speed (= the playbackRate while the needle plays). */
   const speed = useSharedValue(0);
   /** Seconds into the track, where the needle is. */
   const position = useSharedValue(0);
+  /** The track's length (s); 0 until it is decoded. */
+  const length = useSharedValue(0);
   /** Is the needle in the groove? */
   const needle = useSharedValue(false);
   const platterAngle = useSharedValue(0);
   const recordAngle = useSharedValue(0);
+  /** The tonearm: its angle about the pivot, and how high it is. */
+  const armAngle = useSharedValue(REST);
+  const lift = useSharedValue(0);
+  /** The radius the arm is coming down onto, or −1. */
+  const landing = useSharedValue(-1);
+  const grip = useSharedValue<Grip>('none');
+  const gripOffset = useSharedValue(0);
   /** The rate the sound was last told. */
   const rate = useSharedValue(0);
-  /** The track's length (s). */
-  const length = useSharedValue(0);
 
   useFrameCallback((frame) => {
     // A long hitch (the app in the background) counts as one frame.
@@ -50,17 +85,31 @@ export function usePlayer(sound: Sound) {
     platterAngle.value += m.speed * RADIANS_PER_SECOND * dt;
     recordAngle.value += speed.value * RADIANS_PER_SECOND * dt;
 
+    // The arm coming down touches the record: the music starts there.
+    if (landing.value >= 0 && lift.value <= TOUCHING) {
+      position.value = positionFor(landing.value, length.value);
+      landing.value = -1;
+      needle.value = true;
+      scheduleOnRN(sound.drop, position.value);
+    }
+
     let heard = 0;
     if (needle.value) {
       position.value += speed.value * dt;
       if (position.value >= length.value) {
-        // The run-out: the music is over.
+        // The run-out: the arm goes home and the motor stops.
         position.value = length.value;
         needle.value = false;
         m.on = false;
         scheduleOnRN(sound.end);
+        lift.value = withSequence(
+          withTiming(1, RAISE),
+          withDelay(900, withTiming(0, { duration: 400 })),
+        );
+        armAngle.value = withDelay(200, withTiming(REST, { duration: 800 }));
       } else {
         heard = speed.value;
+        armAngle.value = armAngleFor(position.value, length.value);
       }
     }
     if (
@@ -71,6 +120,47 @@ export function usePlayer(sound: Sound) {
       scheduleOnRN(sound.rate, heard);
     }
   });
+
+  /** A finger lands (points on the plinth): the arm's head? */
+  const touchDown = (x: number, y: number) => {
+    'worklet';
+    const u = toUnits(layout, x, y);
+    if (!onHead(u.x, u.y, armAngle.value)) return false;
+    grip.set('arm');
+    gripOffset.set(armAngle.value - angleTowards(u.x, u.y));
+    // Picking the arm up stops the music.
+    landing.set(-1);
+    if (needle.value) {
+      needle.set(false);
+      scheduleOnRN(sound.lift);
+    }
+    lift.set(withTiming(1, RAISE));
+    return true;
+  };
+
+  const touchMove = (x: number, y: number) => {
+    'worklet';
+    if (grip.value !== 'arm') return;
+    const u = toUnits(layout, x, y);
+    armAngle.set(clampArm(angleTowards(u.x, u.y) + gripOffset.value));
+  };
+
+  /** Let go: the arm comes down into the groove, or goes home. */
+  const touchUp = () => {
+    'worklet';
+    if (grip.value !== 'arm') return;
+    grip.set('none');
+    const r = radiusAt(armAngle.value);
+    if (landingFor(r) === 'groove' && length.value > 0) {
+      const into = Math.max(GROOVE_IN, Math.min(GROOVE_OUT, r));
+      armAngle.set(withTiming(angleFor(into), { duration: 120 }));
+      landing.set(into);
+      lift.set(withSpring(0, LOWER));
+    } else {
+      armAngle.set(withTiming(REST, { duration: 600 }));
+      lift.set(withDelay(600, withTiming(0, { duration: 300 })));
+    }
+  };
 
   const time = useDerivedValue(
     () => `${clock(position.value)} / ${clock(length.value)}`,
@@ -85,23 +175,23 @@ export function usePlayer(sound: Sound) {
     });
   };
 
-  /** The needle goes down at `at` seconds of a `seconds` long track. */
-  const lower = (at: number, seconds: number) => {
+  /** A new track of `seconds` is on the platter, the arm at rest. */
+  const load = (seconds: number) => {
     length.set(seconds);
-    position.set(at);
-    needle.set(true);
+    position.set(0);
   };
 
   return {
-    motor,
-    speed,
-    position,
-    needle,
     platterAngle,
     recordAngle,
+    armAngle,
+    lift,
     rate,
     time,
     setMotor,
-    lower,
+    load,
+    touchDown,
+    touchMove,
+    touchUp,
   };
 }

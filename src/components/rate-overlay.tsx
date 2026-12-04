@@ -11,7 +11,11 @@ export function RateOverlay({ rate }: { rate: SharedValue<number> }) {
   const text = useDerivedValue(() => `playbackRate ${rateLabel(rate.value)}`);
   return (
     <View style={styles.badge} pointerEvents="none">
-      <LiveText text={text} style={styles.text} />
+      <LiveText
+        text={text}
+        initial="playbackRate ×0.00"
+        style={styles.text}
+      />
     </View>
   );
 }
