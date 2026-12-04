@@ -44,3 +44,12 @@ Letting go starts a spring on the arm's height; the frame callback watches the h
 
 ## The last finger up
 Gesture Handler 3's manual gesture reports `numberOfTouches` after the change on iOS (0 when the last finger lifts); the test is `numberOfTouches <= changedTouches.length`, which is right whether the lifted finger is counted or not.
+
+## Backwards with a negative playbackRate, not a reversed buffer
+The plan kept a reversed copy of the track in reserve: switch to it at the mirrored position when the finger changes direction, with a 10 ms crossfade — and a `WorkletSourceNode` as the fallback if that clicked. `react-native-audio-api` 1.0 plays an `AudioBufferSourceNode` backwards on its own when `playbackRate` is negative (its processor reads the buffer in either direction and interpolates), so one source does both directions: there is no seam to hide, no second 70 MB buffer, and the position never jumps. A change of direction passes through a speed of zero, where the level (`loudnessAt`) is zero too — recorded from the simulator, the waveform glides through it without a step.
+
+## The record follows the finger exactly; the sound follows it smoothly
+Held, the record turns by exactly the finger's angle — the position must not drift from under the finger. Only the speed sent to the sound is smoothed (30 ms), because a finger reports its position unevenly and the raw speed would buzz. The smoothed speed integrates to the same distance, so the sound ends up where the record is.
+
+## The platter keeps turning under a held record
+A real record sits on a felt slipmat: holding it doesn't stop the motor. So the platter and the record are two speeds and two angles; let go and the record catches up with the platter at a steady 4 × speed per second.

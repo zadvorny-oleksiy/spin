@@ -25,7 +25,7 @@ export default function Player() {
   const [on, setOn] = useState(false);
 
   const player = usePlayer(layout, {
-    rate: (rate) => getDeck().follow(rate),
+    rate: (rate, position) => getDeck().follow(rate, position),
     drop: (position) => getDeck().drop(position),
     lift: () => getDeck().lift(),
     end: () => {

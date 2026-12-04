@@ -38,7 +38,7 @@ describe('the deck', () => {
     const { context, deck } = setUp();
     await deck.load(1);
     context.currentTime = 5;
-    deck.follow(1);
+    deck.follow(1, 0);
     deck.drop(30);
     const [source] = context.sources;
     expect(source.startedAt).toEqual([5, 30]);
@@ -64,7 +64,7 @@ describe('the deck', () => {
     await deck.load(1);
     deck.drop(0);
     context.currentTime = 2;
-    deck.follow(-0.5);
+    deck.follow(-0.5, 0);
     expect(context.sources[0].playbackRate.last()).toEqual([
       'setTargetAtTime',
       -0.5,
@@ -76,11 +76,11 @@ describe('the deck', () => {
   it('gets quieter with the speed, down to silence at a standstill', () => {
     const { context, deck } = setUp();
     const motion = context.gains[2];
-    deck.follow(0);
+    deck.follow(0, 0);
     expect(motion.gain.last()?.[1]).toBe(0);
-    deck.follow(FULL_SPEED / 2);
+    deck.follow(FULL_SPEED / 2, 0);
     expect(motion.gain.last()?.[1]).toBeCloseTo(0.5);
-    deck.follow(-1);
+    deck.follow(-1, 0);
     expect(motion.gain.last()?.[1]).toBe(1);
   });
 
@@ -111,6 +111,26 @@ describe('the deck', () => {
     deck.drop(180);
     context.sources[0].end();
     expect(deck.playing).toBe(false);
+  });
+
+  it('starts again where the needle is once the record moves', async () => {
+    const { context, deck } = setUp();
+    await deck.load(1);
+    deck.drop(0.2);
+    context.sources[0].end(); // pulled back past the start
+    deck.follow(0, 0);
+    expect(context.sources).toHaveLength(1);
+    deck.follow(0.4, 0.01);
+    expect(context.sources).toHaveLength(2);
+    expect(context.sources[1].startedAt[1]).toBe(0.01);
+    expect(context.sources[1].playbackRate.value).toBe(0.4);
+  });
+
+  it('starts nothing while the needle is up', async () => {
+    const { context, deck } = setUp();
+    await deck.load(1);
+    deck.follow(1, 10);
+    expect(context.sources).toHaveLength(0);
   });
 
   it('turns the volume knob into even steps', () => {

@@ -11,6 +11,14 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { type Motor, RADIANS_PER_SECOND, stepMotor } from '@/motion/motor';
 import {
+  angleOf,
+  drag,
+  grab,
+  type Hold,
+  release,
+  stepRecord,
+} from '@/motion/scratch';
+import {
   angleFor,
   angleTowards,
   armAngleFor,
@@ -26,8 +34,8 @@ import { clock } from './time';
 
 /** What the sound needs to hear about, sent to the JS thread. */
 export type Sound = {
-  /** The record's speed: the playbackRate. */
-  rate: (rate: number) => void;
+  /** The record's speed — the playbackRate — at `position` (s). */
+  rate: (rate: number, position: number) => void;
   /** The needle landed in the groove at `position` seconds. */
   drop: (position: number) => void;
   /** The needle left the groove. */
@@ -45,7 +53,7 @@ const LOWER = { duration: 750, dampingRatio: 0.9 };
 const RAISE = { duration: 160 };
 
 /** What a finger is holding. */
-type Grip = 'none' | 'arm';
+type Grip = 'none' | 'arm' | 'record';
 
 /**
  * The turntable's physics, on the UI thread, once a frame: the motor
@@ -56,8 +64,10 @@ type Grip = 'none' | 'arm';
  */
 export function usePlayer(layout: Layout, sound: Sound) {
   const motor = useSharedValue<Motor>({ on: false, nominal: 1, speed: 0 });
-  /** The record's speed (= the playbackRate while the needle plays). */
-  const speed = useSharedValue(0);
+  /** The record: its speed (= the playbackRate while the needle plays). */
+  const record = useSharedValue({ speed: 0 });
+  /** A finger holding the record. */
+  const hold = useSharedValue<Hold>({ held: false, angle: 0, turned: 0 });
   /** Seconds into the track, where the needle is. */
   const position = useSharedValue(0);
   /** The track's length (s); 0 until it is decoded. */
@@ -81,9 +91,12 @@ export function usePlayer(layout: Layout, sound: Sound) {
     const dt = Math.min(frame.timeSincePreviousFrame ?? 16, 64) / 1000;
     const m = motor.value;
     stepMotor(m, dt);
-    speed.value = m.speed;
     platterAngle.value += m.speed * RADIANS_PER_SECOND * dt;
-    recordAngle.value += speed.value * RADIANS_PER_SECOND * dt;
+    // The record rides the platter — or a finger. `moved` is how far,
+    // in seconds of music; it turns the record and moves the needle.
+    const rec = record.value;
+    const moved = stepRecord(rec, hold.value, m.speed, dt);
+    recordAngle.value += moved * RADIANS_PER_SECOND;
 
     // The arm coming down touches the record: the music starts there.
     if (landing.value >= 0 && lift.value <= TOUCHING) {
@@ -95,8 +108,11 @@ export function usePlayer(layout: Layout, sound: Sound) {
 
     let heard = 0;
     if (needle.value) {
-      position.value += speed.value * dt;
-      if (position.value >= length.value) {
+      position.value += moved;
+      if (position.value <= 0) {
+        // Pulled back past the start: the needle waits at the lead-in.
+        position.value = 0;
+      } else if (position.value >= length.value) {
         // The run-out: the arm goes home and the motor stops.
         position.value = length.value;
         needle.value = false;
@@ -108,7 +124,9 @@ export function usePlayer(layout: Layout, sound: Sound) {
         );
         armAngle.value = withDelay(200, withTiming(REST, { duration: 800 }));
       } else {
-        heard = speed.value;
+        heard = rec.speed;
+      }
+      if (needle.value) {
         armAngle.value = armAngleFor(position.value, length.value);
       }
     }
@@ -117,15 +135,28 @@ export function usePlayer(layout: Layout, sound: Sound) {
       (heard === 0) !== (rate.value === 0)
     ) {
       rate.value = heard;
-      scheduleOnRN(sound.rate, heard);
+      scheduleOnRN(sound.rate, heard, position.value);
     }
   });
 
-  /** A finger lands (points on the plinth): the arm's head? */
+  /**
+   * A finger lands (points on the plinth): on the arm's head it holds
+   * the arm, on the record it holds the record. Anything else is not
+   * ours.
+   */
   const touchDown = (x: number, y: number) => {
     'worklet';
     const u = toUnits(layout, x, y);
-    if (!onHead(u.x, u.y, armAngle.value)) return false;
+    if (!onHead(u.x, u.y, armAngle.value)) {
+      if (Math.hypot(u.x, u.y) > 1) return false;
+      grip.set('record');
+      hold.modify((h) => {
+        'worklet';
+        grab(h, angleOf(u.x, u.y));
+        return h;
+      });
+      return true;
+    }
     grip.set('arm');
     gripOffset.set(armAngle.value - angleTowards(u.x, u.y));
     // Picking the arm up stops the music.
@@ -140,14 +171,31 @@ export function usePlayer(layout: Layout, sound: Sound) {
 
   const touchMove = (x: number, y: number) => {
     'worklet';
-    if (grip.value !== 'arm') return;
     const u = toUnits(layout, x, y);
+    if (grip.value === 'record') {
+      hold.modify((h) => {
+        'worklet';
+        drag(h, angleOf(u.x, u.y));
+        return h;
+      });
+      return;
+    }
+    if (grip.value !== 'arm') return;
     armAngle.set(clampArm(angleTowards(u.x, u.y) + gripOffset.value));
   };
 
   /** Let go: the arm comes down into the groove, or goes home. */
   const touchUp = () => {
     'worklet';
+    if (grip.value === 'record') {
+      grip.set('none');
+      hold.modify((h) => {
+        'worklet';
+        release(h);
+        return h;
+      });
+      return;
+    }
     if (grip.value !== 'arm') return;
     grip.set('none');
     const r = radiusAt(armAngle.value);
