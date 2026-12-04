@@ -142,6 +142,35 @@ describe('the deck', () => {
     expect(context.sources).toHaveLength(0);
   });
 
+  it('makes the groove noise the first time, into the motion gain', () => {
+    const { context, deck } = setUp();
+    const [, , motion, level] = context.gains;
+    expect(level.outputs).toEqual([motion]);
+    deck.setGrooveNoise(true);
+    deck.setGrooveNoise(false);
+    deck.setGrooveNoise(true);
+    expect(context.sources).toHaveLength(1);
+    const [noise] = context.sources;
+    expect(noise.loop).toBe(true);
+    expect(noise.outputs).toEqual([level]);
+    expect(context.buffers[0].numberOfChannels).toBe(2);
+    expect(level.gain.last()?.[1]).toBe(1);
+  });
+
+  it('turns the groove noise down to silence when off', () => {
+    const { context, deck } = setUp();
+    deck.setGrooveNoise(true);
+    deck.setGrooveNoise(false);
+    expect(context.gains[3].gain.last()?.[1]).toBe(0);
+  });
+
+  it('plays the noise at the record speed, forwards either way', () => {
+    const { context, deck } = setUp();
+    deck.setGrooveNoise(true);
+    deck.follow(-0.5, 10);
+    expect(context.sources[0].playbackRate.last()?.[1]).toBe(0.5);
+  });
+
   it('turns the volume knob into even steps', () => {
     const { context, deck } = setUp();
     deck.setVolume(0.5);

@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
 import { Colors, Fonts } from '@/constants/theme';
@@ -10,8 +11,9 @@ import { useLiveString } from './use-live-string';
 export function RateOverlay({ rate }: { rate: SharedValue<number> }) {
   const label = useDerivedValue(() => `playbackRate ${rateLabel(rate.value)}`);
   const text = useLiveString(label, 'playbackRate ×0.00');
+  const { bottom } = useSafeAreaInsets();
   return (
-    <View style={styles.badge} pointerEvents="none">
+    <View style={[styles.badge, { bottom: bottom + 4 }]} pointerEvents="none">
       <Text style={styles.text}>{text}</Text>
     </View>
   );
@@ -20,7 +22,6 @@ export function RateOverlay({ rate }: { rate: SharedValue<number> }) {
 const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
-    top: 64,
     alignSelf: 'center',
     paddingHorizontal: 16,
     paddingVertical: 8,

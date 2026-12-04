@@ -227,6 +227,15 @@ export function usePlayer(layout: Layout, sound: Sound) {
     });
   };
 
+  /** 33⅓ or 45: the motor's speed when on (it ramps there). */
+  const setSpeed = (nominal: number) => {
+    motor.modify((m) => {
+      'worklet';
+      m.nominal = nominal;
+      return m;
+    });
+  };
+
   /**
    * Changing records: the arm lifts and goes home, the record slides
    * off towards the shelf (the deck goes quiet on the JS side).
@@ -270,6 +279,7 @@ export function usePlayer(layout: Layout, sound: Sound) {
     eject,
     insert,
     setMotor,
+    setSpeed,
     load,
     touchDown,
     touchMove,

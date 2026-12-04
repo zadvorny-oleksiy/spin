@@ -62,3 +62,12 @@ The shelf shows where each record is: a sliver of vinyl above every sleeve excep
 
 ## Text from the UI thread as React state
 The clock and the rate are computed on the UI thread. Writing them straight into a `TextInput` through animated props was cheap, but any re-render of the screen reset the input to its first text. They now cross to React with `useAnimatedReaction` only when the string changes — the clock once a second.
+
+## The groove noise is generated and rides the record
+A recorded crackle is what the user didn't want; a needle in a clean groove still hisses faintly. The hiss is two seconds of seeded, softened white noise made at launch — different in each ear — looped with its ends blended. It goes into the same speed-following gain as the music, and its `playbackRate` is the record's speed, so it lowers as the record slows and vanishes when it stops or the needle lifts. It is off by default and not remembered: the plan keeps only the record and the volume.
+
+## The volume is a drag, not a twist
+A real knob is turned with two fingers; on a touch screen a vertical drag is easier and more precise. 180 pt covers the whole range; the pointer sweeps 270° like a real knob's. The level is squared on the way to the gain, so equal turns sound like equal steps.
+
+## One layout function
+`screenLayout(width, height, insets)` decides everything that depends on the screen — portrait or landscape, the plinth's side, the sleeves', the column's, where a record slides to — so the screen component only arranges three blocks (shelf, player, panel) in a column or in a row, and the layouts are tested for real device sizes.

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector,
   GestureStateManager,
@@ -8,33 +8,41 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getDeck } from '@/audio/use-deck';
-import { StartStop } from '@/components/controls/start-stop';
+import { Panel } from '@/components/controls/panel';
+import type { Rpm } from '@/components/controls/speed-switch';
 import { ArmHandle } from '@/components/deck/arm-handle';
 import { Turntable } from '@/components/deck/turntable';
 import { RateOverlay } from '@/components/rate-overlay';
 import { Shelf } from '@/components/shelf/shelf';
 import { useLiveString } from '@/components/use-live-string';
 import { DEMO_RECORD, type RecordId, SHOW_RATE } from '@/config';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors } from '@/constants/theme';
+import { SPEED_45 } from '@/motion/motor';
 import { deckLayout } from '@/player/geometry';
+import { GAP, screenLayout } from '@/player/screen';
 import { SLIDE, usePlayer } from '@/player/use-player';
-import { recordById, RECORDS } from '@/records/records';
-
-const GAP = 12;
+import { recordById } from '@/records/records';
+import { DEFAULTS } from '@/settings/settings';
+import { useSettings } from '@/settings/use-settings';
 
 export default function Player() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const size = width - GAP * 2;
-  const sleeve = (size - GAP * 2) / 3;
-  const layout = useMemo(() => deckLayout(size), [size]);
-  const [on, setOn] = useState(false);
-  /** The sleeve tapped last… */
-  const [chosen, setChosen] = useState<RecordId>(
-    DEMO_RECORD ?? RECORDS[0].id,
+  const screen = screenLayout(width, height, insets.top, insets.bottom);
+  const layout = useMemo(() => deckLayout(screen.deck), [screen.deck]);
+
+  // A demo starts on its record at the default volume and saves nothing.
+  const { settings, ready, change } = useSettings(
+    DEMO_RECORD ? { ...DEFAULTS, record: DEMO_RECORD } : undefined,
   );
+  const [on, setOn] = useState(false);
+  const [rpm, setRpm] = useState<Rpm>(33);
+  const [noise, setNoise] = useState(false);
+  const [volume, setVolume] = useState(settings.volume);
+  /** The sleeve tapped last… */
+  const chosen = settings.record;
   /** …and the record on the platter (it follows after a slide). */
-  const [onPlatter, setOnPlatter] = useState(chosen);
+  const [onPlatter, setOnPlatter] = useState<RecordId | null>(null);
 
   const player = usePlayer(layout, {
     rate: (rate, position) => getDeck().follow(rate, position),
@@ -45,7 +53,6 @@ export default function Player() {
       setOn(false);
     },
   });
-
   const time = useLiveString(player.time, '0:00 / 0:00');
 
   const play = (id: RecordId) => {
@@ -54,15 +61,23 @@ export default function Player() {
       .then((seconds) => seconds !== null && player.load(seconds));
   };
 
+  // Once the settings are read: the last record on the platter, the
+  // knob where it was left.
+  const started = useRef(false);
   useEffect(() => {
-    play(onPlatter);
+    if (!ready || started.current) return;
+    started.current = true;
+    setOnPlatter(settings.record);
+    setVolume(settings.volume);
+    getDeck().setVolume(settings.volume);
+    play(settings.record);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ready]);
 
   /** A sleeve tapped: the record on the platter goes, the new one comes. */
   const choose = (id: RecordId) => {
     if (id === chosen) return;
-    setChosen(id);
+    change({ record: id });
     player.eject();
     play(id);
     setTimeout(() => {
@@ -74,6 +89,21 @@ export default function Player() {
   const toggle = () => {
     setOn(!on);
     player.setMotor(!on);
+  };
+
+  const changeRpm = (next: Rpm) => {
+    setRpm(next);
+    player.setSpeed(next === 45 ? SPEED_45 : 1);
+  };
+
+  const turnVolume = (level: number) => {
+    setVolume(level);
+    getDeck().setVolume(level);
+  };
+
+  const toggleNoise = () => {
+    getDeck().setGrooveNoise(!noise);
+    setNoise(!noise);
   };
 
   // One finger on the turntable, followed on the UI thread.
@@ -101,33 +131,66 @@ export default function Player() {
     onTouchesCancel: () => player.touchUp(),
   });
 
+  const record = recordById(onPlatter ?? chosen);
+  const turntable = (
+    <GestureDetector gesture={touch}>
+      <View testID="record">
+        <Turntable
+          size={screen.deck}
+          platterAngle={player.platterAngle}
+          recordAngle={player.recordAngle}
+          armAngle={player.armAngle}
+          lift={player.lift}
+          record={record}
+          away={player.away}
+          shelf={screen.shelf}
+        />
+        <ArmHandle layout={layout} armAngle={player.armAngle} />
+      </View>
+    </GestureDetector>
+  );
+  const shelf = (
+    <Shelf current={chosen} size={screen.sleeve} onChoose={choose} />
+  );
+  const panel = (
+    <Panel
+      title={record.title}
+      time={time}
+      on={on}
+      onStartStop={toggle}
+      rpm={rpm}
+      onRpm={changeRpm}
+      volume={volume}
+      onVolume={turnVolume}
+      onVolumeSettle={(level) => change({ volume: level })}
+      noise={noise}
+      onNoise={toggleNoise}
+    />
+  );
+
   return (
     <View
       style={[
         styles.screen,
-        { paddingTop: insets.top + GAP, paddingBottom: insets.bottom },
+        screen.landscape && styles.landscape,
+        { paddingTop: insets.top + GAP, paddingBottom: insets.bottom + GAP },
       ]}
     >
-      <Shelf current={chosen} size={sleeve} onChoose={choose} />
-      <GestureDetector gesture={touch}>
-        <View testID="record">
-          <Turntable
-            size={size}
-            platterAngle={player.platterAngle}
-            recordAngle={player.recordAngle}
-            armAngle={player.armAngle}
-            lift={player.lift}
-            record={recordById(onPlatter)}
-            away={player.away}
-            shelf={{ x: 0, y: -size * 0.5 }}
-          />
-          <ArmHandle layout={layout} armAngle={player.armAngle} />
-        </View>
-      </GestureDetector>
-      <View style={styles.controls}>
-        <StartStop on={on} onPress={toggle} />
-        <Text style={styles.time}>{time}</Text>
-      </View>
+      {screen.landscape ? (
+        <>
+          {turntable}
+          <View style={[styles.column, { width: screen.column }]}>
+            {shelf}
+            {panel}
+          </View>
+        </>
+      ) : (
+        <>
+          {shelf}
+          {turntable}
+          {panel}
+        </>
+      )}
       {SHOW_RATE && <RateOverlay rate={player.rate} />}
     </View>
   );
@@ -137,15 +200,13 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     alignItems: 'center',
-    gap: 20,
+    gap: GAP * 2,
     backgroundColor: Colors.night,
   },
-  controls: { flexDirection: 'row', alignItems: 'center', gap: 24 },
-  time: {
-    fontFamily: Fonts.regular,
-    fontSize: 20,
-    color: Colors.dim,
-    fontVariant: ['tabular-nums'],
-    minWidth: 110,
+  landscape: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: GAP * 3,
   },
+  column: { alignItems: 'center', gap: GAP * 4 },
 });

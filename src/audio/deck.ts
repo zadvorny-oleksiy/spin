@@ -5,6 +5,8 @@ import type {
   GainNode,
 } from 'react-native-audio-api';
 
+import { grooveNoise } from './groove-noise';
+
 /**
  * How quickly the sound follows a new speed (s). The speed arrives
  * once a frame (~16 ms); a short glide in between keeps the steps
@@ -35,7 +37,9 @@ export function loudnessAt(rate: number) {
  *   source (playbackRate) → motion → needle → volume → speaker
  *
  * `motion` follows the speed (`loudnessAt`), `needle` is 1 in the
- * groove and 0 above it, `volume` is the knob.
+ * groove and 0 above it, `volume` is the knob. The groove noise, when
+ * it's on, is a looped buffer into `motion` too: it stops with the
+ * record and leaves with the needle.
  */
 export class Deck {
   private readonly motion: GainNode;
@@ -48,6 +52,8 @@ export class Deck {
   private inGroove = false;
   /** Counts `load` calls, so only the latest one lands. */
   private loads = 0;
+  private noise: AudioBufferSourceNode | null = null;
+  private readonly noiseLevel: GainNode;
 
   constructor(readonly context: AudioContext) {
     this.volume = context.createGain();
@@ -58,6 +64,32 @@ export class Deck {
     this.motion = context.createGain();
     this.motion.gain.value = 0;
     this.motion.connect(this.needle);
+    this.noiseLevel = context.createGain();
+    this.noiseLevel.gain.value = 0;
+    this.noiseLevel.connect(this.motion);
+  }
+
+  /** The groove noise on or off (made the first time it's wanted). */
+  setGrooveNoise(on: boolean) {
+    if (on && !this.noise) {
+      const { sampleRate } = this.context;
+      const buffer = this.context.createBuffer(2, sampleRate * 2, sampleRate);
+      // A different hiss in each ear, so it's wide, not in the middle.
+      buffer.copyToChannel(grooveNoise(sampleRate, 2, 1), 0);
+      buffer.copyToChannel(grooveNoise(sampleRate, 2, 2), 1);
+      const noise = this.context.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+      noise.playbackRate.value = Math.abs(this.rate);
+      noise.connect(this.noiseLevel);
+      noise.start(this.context.currentTime);
+      this.noise = noise;
+    }
+    this.noiseLevel.gain.setTargetAtTime(
+      on ? 1 : 0,
+      this.context.currentTime,
+      0.05,
+    );
   }
 
   /**
@@ -131,6 +163,12 @@ export class Deck {
     this.rate = rate;
     const now = this.context.currentTime;
     this.motion.gain.setTargetAtTime(loudnessAt(rate), now, RATE_SMOOTHING);
+    // A slower groove hisses lower; backwards hisses the same.
+    this.noise?.playbackRate.setTargetAtTime(
+      Math.abs(rate),
+      now,
+      RATE_SMOOTHING,
+    );
     if (!this.source) {
       if (this.inGroove && rate !== 0) this.start(position);
       return;
@@ -141,11 +179,7 @@ export class Deck {
   /** The volume knob, 0 … 1, heard as even steps (a squared curve). */
   setVolume(level: number) {
     const gain = level * level;
-    this.volume.gain.setTargetAtTime(
-      gain,
-      this.context.currentTime,
-      0.02,
-    );
+    this.volume.gain.setTargetAtTime(gain, this.context.currentTime, 0.02);
   }
 
   private stopSource(when = this.context.currentTime) {
