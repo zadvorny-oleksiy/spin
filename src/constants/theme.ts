@@ -1,65 +1,30 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
- */
-
-import '@/global.css';
-
-import { Platform } from 'react-native';
-
 export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-  },
-} as const;
+  /** The channel's navy, as in Kanban, Luna, Ambience, Pitch, Glide. */
+  night: '#050A18',
+  /** Warm paper white for the type. */
+  text: '#F3E9D8',
+  dim: 'rgba(243, 233, 216, 0.62)',
+  faint: 'rgba(243, 233, 216, 0.3)',
+  /** The plinth: dark walnut, lit from the top left. */
+  woodLight: '#4A2E1C',
+  woodDark: '#1C110A',
+  /** The platter: dark brushed metal, and its strobe dots. */
+  platter: '#22262E',
+  strobe: '#C9CED6',
+  /** The vinyl and the faint sheen of its grooves. */
+  vinyl: '#0C0C10',
+  groove: '#1D1D24',
+  /** Brass: the tonearm's fittings, buttons, the lit speed. */
+  accent: '#E9B872',
+  /** Panels on the wood. */
+  glass: 'rgba(5, 10, 24, 0.55)',
+  edge: 'rgba(243, 233, 216, 0.14)',
+};
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
-
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
-});
-
-export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
-} as const;
-
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+export const Fonts = {
+  regular: 'Fraunces_400Regular',
+  italic: 'Fraunces_400Regular_Italic',
+  semiBold: 'Fraunces_600SemiBold',
+  bold: 'Fraunces_700Bold',
+  black: 'Fraunces_900Black',
+};

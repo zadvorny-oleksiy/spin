@@ -1,0 +1,5 @@
+# History
+
+The order in which features were built. Use it as the chapter order for the long video.
+
+1. **Start** — the starter project reset. `react-native-audio-api` is native code that Expo Go doesn't carry, so the app gets `expo-dev-client` and is built by `npx expo prebuild` + `xcodebuild` into a development build that loads the JavaScript from Metro. `app.json`: the name Spin, `com.youtube.spin`, dark, portrait on a phone and landscape on an iPad (`UISupportedInterfaceOrientations~ipad`, `requireFullScreen`), the navy splash, the audio library's config plugin without background audio or permissions. The three tracks go into `assets/records/`. `Colors` (navy, paper white, walnut for the plinth, metal for the platter, vinyl black, brass) and `Fonts` (Fraunces regular, italic, 600, 700, 900) in `theme.ts`, the fonts loaded in the root layout behind the splash screen, inside a `GestureHandlerRootView`. `config.ts`: `isDemo`, `DEMO_RECORD` and `SHOW_RATE`, each from an `EXPO_PUBLIC_*` variable and inert without `EXPO_PUBLIC_DEMO=1`. A navy screen with **Spin** in Fraunces Black. Skia, AsyncStorage, jest and ESLint added for later chapters.
