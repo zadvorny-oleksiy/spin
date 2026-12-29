@@ -13,7 +13,7 @@ export function RateOverlay({ rate }: { rate: SharedValue<number> }) {
   const text = useLiveString(label, 'playbackRate ×0.00');
   const { bottom } = useSafeAreaInsets();
   return (
-    <View style={[styles.badge, { bottom: bottom + 4 }]} pointerEvents="none">
+    <View style={[styles.badge, { bottom: bottom / 3 }]} pointerEvents="none">
       <Text style={styles.text}>{text}</Text>
     </View>
   );
